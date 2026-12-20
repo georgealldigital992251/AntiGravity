@@ -1,0 +1,23 @@
+{
+  "name": "Countdown Timer",
+  "short_name": "Countdown",
+  "description": "Fixed, Random Range & Multi-Cycle Countdown Timer for iPhone",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F172A",
+  "theme_color": "#0F172A",
+  "icons": [
+    {
+      "src": "apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Countdown" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>Countdown Timer</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg-window: #0F172A;
+      --bg-card: #1E293B;
+      --bg-input: #0B1220;
+      --border: #334155;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+      --blue: #38BDF8;
+      --blue-btn: #0284C7;
+      --violet: #A78BFA;
+      --amber: #F59E0B;
+      --rose: #F43F5E;
+      --green: #4ADE80;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-window);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      min-height: 100%;
+      overscroll-behavior-y: contain;
+    }
+
+    body {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-bottom: max(24px, env(safe-area-inset-bottom));
+      padding-left: max(14px, env(safe-area-inset-left));
+      padding-right: max(14px, env(safe-area-inset-right));
+    }
+
+    .app-shell {
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+    .top-bar h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+    .top-bar .subtitle {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .btn-stop-alarm {
+      display: none;
+      background: var(--rose);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      animation: pulseBadge 0.7s infinite alternate;
+    }
+    .btn-stop-alarm.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    @keyframes pulseBadge {
+      from { transform: scale(1); opacity: 0.9; }
+      to { transform: scale(1.05); opacity: 1; }
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+    .card.alert-flash {
+      background: #3B1222;
+      border-color: var(--rose);
+    }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      color: var(--blue);
+      text-transform: uppercase;
+      margin: 0 0 12px 0;
+    }
+
+    /* Circular Timer Ring */
+    .ring-wrap {
+      position: relative;
+      width: 236px;
+      height: 236px;
+      margin: 2px auto 14px auto;
+    }
+    .ring-svg {
+      width: 236px;
+      height: 236px;
+      transform: rotate(-90deg);
+    }
+    .ring-track {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.11);
+      stroke-width: 11;
+    }
+    .ring-progress {
+      fill: none;
+      stroke: var(--blue);
+      stroke-width: 11;
+      stroke-linecap: round;
+      transition: stroke 0.2s ease;
+    }
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+    .status-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.9px;
+      color: var(--blue);
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 999px;
+      padding: 3px 10px;
+      margin-bottom: 6px;
+    }
+    .countdown-readout {
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-size: 36px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      line-height: 1.1;
+    }
+    .cycle-readout {
+      font-size: 13px;
+      font-weight: 600;
+      color: #CBD5E1;
+      margin-top: 6px;
+    }
+    .target-readout {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    /* Buttons */
+    .transport-row {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 0.72fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .btn {
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: #fff;
+      transition: opacity 0.15s ease, transform 0.08s ease;
+    }
+    .btn:active {
+      transform: scale(0.97);
+    }
+    .btn-primary {
+      background: var(--blue-btn);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--border);
+    }
+    .btn-user-restart {
+      width: 100%;
+      height: 40px;
+      font-size: 13px;
+      background: rgba(15, 23, 42, 0.7);
+      border-color: var(--border);
+      color: #E2E8F0;
+    }
+    .btn-small {
+      height: 34px;
+      padding: 0 12px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 3px;
+      margin-bottom: 12px;
+    }
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+      font-weight: 600;
+      height: 36px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .segmented button.active {
+      background: var(--blue-btn);
+      color: #fff;
+    }
+    .segmented button.active.random-tab {
+      background: #7C3AED;
+    }
+
+    /* Sub-panels */
+    .sub-panel {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .sub-panel.highlight-blue { border-color: var(--blue); }
+    .sub-panel.highlight-violet { border-color: var(--violet); }
+    .sub-panel:last-child { margin-bottom: 0; }
+
+    .sub-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .sub-header strong {
+      font-size: 13.5px;
+      color: #E2E8F0;
+    }
+    .sub-header span {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* HMS Inputs (16px font prevents iOS Safari zoom) */
+    .hms-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hms-field {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .hms-field input {
+      width: 100%;
+      height: 40px;
+      background: #131E33;
+      color: #fff;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      text-align: center;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+      outline: none;
+    }
+    .hms-field input:focus {
+      border-color: var(--blue);
+    }
+    .hms-field label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+    .hms-colon {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding-bottom: 16px;
+    }
+
+    /* Presets */
+    .presets {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .preset-chip {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: #E2E8F0;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .preset-chip:active {
+      background: var(--blue-btn);
+    }
+
+    .range-block {
+      margin-bottom: 10px;
+    }
+    .range-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      display: block;
+    }
+    .preview-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .preview-text {
+      font-size: 12.5px;
+      color: #C4B5FD;
+      line-height: 1.3;
+    }
+
+    /* Validation banner */
+    .validation-banner {
+      display: none;
+      margin-top: 10px;
+      background: #450A0A;
+      border: 1px solid var(--rose);
+      color: #FDA4AF;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12.5px;
+    }
+    .validation-banner.visible {
+      display: block;
+    }
+
+    /* Toggles & Settings rows */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 7px 0;
+      font-size: 14px;
+    }
+    .setting-row input[type="number"] {
+      width: 82px;
+      height: 36px;
+      background: var(--bg-input);
+      color: #fff;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      text-align: center;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .setting-row select {
+      flex: 1;
+      height: 38px;
+      background: var(--bg-input);
+      color: #fff;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 0 10px;
+      font-size: 15px;
+    }
+
+    /* iOS Switch */
+    .ios-switch {
+      position: relative;
+      width: 50px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+    .ios-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .ios-slider {
+      position: absolute;
+      inset: 0;
+      background: #334155;
+      border-radius: 999px;
+      transition: background 0.2s ease;
+      cursor: pointer;
+    }
+    .ios-slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 3px;
+      top: 3px;
+      background: #fff;
+      border-radius: 50%;
+      transition: transform 0.2s ease;
+    }
+    .ios-switch input:checked + .ios-slider {
+      background: var(--blue-btn);
+    }
+    .ios-switch input:checked + .ios-slider::before {
+      transform: translateX(20px);
+    }
+
+    .repeat-body.disabled {
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    /* Radio option list */
+    .radio-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 8px 0 10px 0;
+    }
+    .radio-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    .radio-option input {
+      margin-top: 3px;
+      accent-color: var(--blue);
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .radio-option .radio-title {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: #F8FAFC;
+    }
+    .radio-option .radio-desc {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    /* History */
+    .history-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-input);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12.5px;
+    }
+    .history-badge {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .history-badge.fixed {
+      color: #7DD3FC;
+      background: rgba(56, 189, 248, 0.16);
+    }
+    .history-badge.random {
+      color: #C4B5FD;
+      background: rgba(167, 139, 250, 0.18);
+    }
+    .history-status {
+      margin-left: auto;
+      font-size: 11.5px;
+    }
+    .history-status.done { color: var(--green); }
+    .history-status.running { color: var(--amber); }
+    .history-empty {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      padding: 4px 0;
+    }
+
+    /* Completion Modal */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 99;
+    }
+    .modal-backdrop.visible {
+      display: flex;
+    }
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--rose);
+      border-radius: 18px;
+      padding: 22px 20px;
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+    }
+    .modal-box h2 {
+      margin: 0 0 8px 0;
+      color: #FDA4AF;
+      font-size: 22px;
+    }
+    .modal-box p {
+      margin: 0 0 18px 0;
+      color: #E2E8F0;
+      font-size: 14.5px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div>
+        <h1>Countdown Timer</h1>
+        <div class="subtitle">Fixed, Random Range &amp; Multi-Cycle</div>
+      </div>
+      <button id="btnStopAlarm" class="btn-stop-alarm" type="button">Stop Alarm</button>
+    </header>
+
+    <!-- TIMER RING & CONTROLS -->
+    <section id="timerCard" class="card">
+      <div class="ring-wrap">
+        <svg class="ring-svg" viewBox="0 0 236 236">
+          <circle class="ring-track" cx="118" cy="118" r="106"></circle>
+          <circle id="progressRing" class="ring-progress" cx="118" cy="118" r="106"></circle>
+        </svg>
+        <div class="ring-center">
+          <div id="statusPill" class="status-pill">READY</div>
+          <div id="countdownReadout" class="countdown-readout">00:01:00</div>
+          <div id="cycleReadout" class="cycle-readout">Single Run</div>
+          <div id="targetReadout" class="target-readout">Fixed: 1m 00s</div>
+        </div>
+      </div>
+
+      <div class="transport-row">
+        <button id="btnStartPause" class="btn btn-primary" type="button">Start</button>
+        <button id="btnRestart" class="btn btn-secondary" type="button">Restart</button>
+        <button id="btnReset" class="btn btn-secondary" type="button">Reset</button>
+      </div>
+
+      <button id="btnRestartUserTime" class="btn btn-user-restart" type="button">
+        Restart with User-Set Time (00:01:00)
+      </button>
+    </section>
+
+    <!-- TIMER DURATION -->
+    <section class="card">
+      <h2 class="section-title">Timer Duration</h2>
+      <div class="segmented">
+        <button id="tabSpecific" class="active" type="button">Specific Time</button>
+        <button id="tabRandom" class="random-tab" type="button">Random Range</button>
+      </div>
+
+      <!-- Specific Time -->
+      <div id="panelSpecific" class="sub-panel highlight-blue">
+        <div class="sub-header">
+          <strong>Specific / User-Set Time</strong>
+          <span>HH : MM : SS</span>
+        </div>
+        <div class="hms-row">
+          <div class="hms-field">
+            <input id="specH" type="number" inputmode="numeric" min="0" max="99" value="00" />
+            <label for="specH">Hrs</label>
+          </div>
+          <span class="hms-colon">:</span>
+          <div class="hms-field">
+            <input id="specM" type="number" inputmode="numeric" min="0" max="59" value="01" />
+            <label for="specM">Min</label>
+          </div>
+          <span class="hms-colon">:</span>
+          <div class="hms-field">
+            <input id="specS" type="number" inputmode="numeric" min="0" max="59" value="00" />
+            <label for="specS">Sec</label>
+          </div>
+        </div>
+        <div class="presets">
+          <button class="preset-chip" data-preset="30" type="button">30s</button>
+          <button class="preset-chip" data-preset="60" type="button">1m</button>
+          <button class="preset-chip" data-preset="180" type="button">3m</button>
+          <button class="preset-chip" data-preset="300" type="button">5m</button>
+          <button class="preset-chip" data-preset="600" type="button">10m</button>
+          <button class="preset-chip" data-preset="900" type="button">15m</button>
+        </div>
+      </div>
+
+      <!-- Random Range -->
+      <div id="panelRandom" class="sub-panel">
+        <div class="sub-header">
+          <strong style="color:#C4B5FD;">Random Range (Min to Max)</strong>
+          <span>e.g. 30s – 3m</span>
+        </div>
+
+        <div class="range-block">
+          <span class="range-label">Minimum Time</span>
+          <div class="hms-row">
+            <div class="hms-field">
+              <input id="minH" type="number" inputmode="numeric" min="0" max="99" value="00" />
+              <label for="minH">Hrs</label>
+            </div>
+            <span class="hms-colon">:</span>
+            <div class="hms-field">
+              <input id="minM" type="number" inputmode="numeric" min="0" max="59" value="00" />
+              <label for="minM">Min</label>
+            </div>
+            <span class="hms-colon">:</span>
+            <div class="hms-field">
+              <input id="minS" type="number" inputmode="numeric" min="0" max="59" value="30" />
+              <label for="minS">Sec</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="range-block">
+          <span class="range-label">Maximum Time</span>
+          <div class="hms-row">
+            <div class="hms-field">
+              <input id="maxH" type="number" inputmode="numeric" min="0" max="99" value="00" />
+              <label for="maxH">Hrs</label>
+            </div>
+            <span class="hms-colon">:</span>
+            <div class="hms-field">
+              <input id="maxM" type="number" inputmode="numeric" min="0" max="59" value="03" />
+              <label for="maxM">Min</label>
+            </div>
+            <span class="hms-colon">:</span>
+            <div class="hms-field">
+              <input id="maxS" type="number" inputmode="numeric" min="0" max="59" value="00" />
+              <label for="maxS">Sec</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="preview-row">
+          <button id="btnRollRandom" class="btn-small" type="button">Generate Preview</button>
+          <span id="randomPreviewText" class="preview-text">Rolls between 30s and 3m 00s on Start</span>
+        </div>
+      </div>
+
+      <div id="validationBanner" class="validation-banner"></div>
+    </section>
+
+    <!-- REPEAT & CYCLING -->
+    <section class="card">
+      <div class="setting-row" style="padding-top:0;">
+        <h2 class="section-title" style="margin:0;">Repeat &amp; Cycling</h2>
+        <label class="ios-switch">
+          <input id="chkRepeatEnabled" type="checkbox" />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
+      <div id="repeatBody" class="repeat-body disabled">
+        <div class="setting-row">
+          <span>Repeat Infinitely (∞)</span>
+          <label class="ios-switch">
+            <input id="chkInfiniteCycles" type="checkbox" />
+            <span class="ios-slider"></span>
+          </label>
+        </div>
+
+        <div id="rowCycleCount" class="setting-row">
+          <span>Number of Cycles</span>
+          <input id="txtCycles" type="number" inputmode="numeric" min="1" max="9999" value="3" />
+        </div>
+
+        <div style="font-size:12px; color:#94A3B8; margin-top:6px;">At the start of each new cycle:</div>
+        <div class="radio-group">
+          <label class="radio-option">
+            <input type="radio" name="cycleMode" value="userSetTime" checked />
+            <div>
+              <div class="radio-title">Restart with User-Set Specific Time</div>
+              <div class="radio-desc">Uses your Specific Time H:M:S on every cycle</div>
+            </div>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="cycleMode" value="newRandomTime" />
+            <div>
+              <div class="radio-title">Generate New Random Time (Min–Max)</div>
+              <div class="radio-desc">Rolls a fresh random duration between Min and Max at each cycle</div>
+            </div>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="cycleMode" value="repeatInitialTime" />
+            <div>
+              <div class="radio-title">Repeat Same Initial Rolled Time</div>
+              <div class="radio-desc">Keeps repeating the first rolled duration</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <span>Pause Between Cycles (sec)</span>
+          <input id="txtCycleDelay" type="number" inputmode="numeric" min="0" max="300" value="0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- ALERT OPTIONS -->
+    <section class="card">
+      <h2 class="section-title">Alert at Zero</h2>
+      <div class="setting-row">
+        <select id="selAlertSound">
+          <option value="chime">Chime (Arpeggio)</option>
+          <option value="alarm">Digital Alarm Beep</option>
+          <option value="bell">Gentle Bell</option>
+          <option value="silent">Silent (Visual Only)</option>
+        </select>
+        <button id="btnTestSound" class="btn-small" type="button">Test</button>
+      </div>
+
+      <div class="setting-row">
+        <span>Play alert at 0 on every cycle</span>
+        <label class="ios-switch">
+          <input id="chkAlertEveryCycle" type="checkbox" checked />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <span>Loop alarm at final 0 until dismissed</span>
+        <label class="ios-switch">
+          <input id="chkLoopFinalAlert" type="checkbox" />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <span>Show popup at final 0</span>
+        <label class="ios-switch">
+          <input id="chkPopupAtZero" type="checkbox" />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <span>Keep screen awake while running</span>
+        <label class="ios-switch">
+          <input id="chkWakeLock" type="checkbox" checked />
+          <span class="ios-slider"></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- CYCLE HISTORY -->
+    <section class="card">
+      <div class="history-header">
+        <h2 class="section-title" style="margin:0;">Cycle History</h2>
+        <button id="btnClearHistory" class="btn-small" type="button" style="height:28px;font-size:12px;">Clear</button>
+      </div>
+      <div id="historyList" class="history-list">
+        <div class="history-empty">Completed and active cycles will appear here.</div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Completion Modal -->
+  <div id="completionModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h2>Time's Up!</h2>
+      <p id="completionMessage">Your countdown has finished.</p>
+      <button id="btnDismissModal" class="btn btn-primary" style="width:100%;" type="button">OK</button>
+    </div>
+  </div>
+
+  <script src="timer-engine.js"></script>
+  <script>
+    (function () {
+      "use strict";
+      var Core = window.CountdownTimerCore;
+      var engine = new Core.TimerEngine();
+      var STORAGE_KEY = "iphone_countdown_timer_v1";
+
+      // Web Audio synthesizer (unlocked on first iOS tap)
+      var audioCtx = null;
+      var loopIntervalId = null;
+
+      function ensureAudioUnlocked() {
+        var AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+
+      function playToneSequence(soundType, isIntermediate) {
+        if (soundType === "silent") return;
+        var ctx = ensureAudioUnlocked();
+        if (!ctx) return;
+
+        var now = ctx.currentTime + 0.02;
+
+        function scheduleNote(freq, startOffset, duration, gainPeak, type) {
+          var osc = ctx.createOscillator();
+          var gain = ctx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, now + startOffset);
+          gain.gain.setValueAtTime(0.0001, now + startOffset);
+          gain.gain.exponentialRampToValueAtTime(gainPeak, now + startOffset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + startOffset + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + startOffset);
+          osc.stop(now + startOffset + duration + 0.02);
+        }
+
+        if (soundType === "alarm") {
+          var starts = isIntermediate ? [0, 0.16] : [0, 0.16, 0.44, 0.60];
+          starts.forEach(function (st) {
+            scheduleNote(1480, st, 0.11, 0.30, "triangle");
+          });
+        } else if (soundType === "bell") {
+          var base = isIntermediate ? 987.77 : 783.99;
+          var len = isIntermediate ? 0.6 : 1.4;
+          scheduleNote(base, 0, len, 0.30, "sine");
+          scheduleNote(base * 2.01, 0, len * 0.6, 0.12, "sine");
+        } else {
+          // Chime arpeggio
+          var notes = isIntermediate ? [659.25, 880.0] : [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach(function (freq, idx) {
+            var isLast = idx === notes.length - 1;
+            scheduleNote(freq, idx * 0.13, isLast ? 0.85 : 0.42, 0.25, "sine");
+          });
+        }
+      }
+
+      function stopLoopingAudio() {
+        if (loopIntervalId) {
+          clearInterval(loopIntervalId);
+          loopIntervalId = null;
+        }
+      }
+
+      // Wake Lock (iOS 16.4+ Safari)
+      var wakeLockSentinel = null;
+      function updateWakeLock() {
+        var shouldLock = els.chkWakeLock.checked && (engine.state === "running" || engine.state === "betweenCycles");
+        if (!("wakeLock" in navigator)) return;
+        if (shouldLock && !wakeLockSentinel) {
+          navigator.wakeLock.request("screen").then(function (s) {
+            wakeLockSentinel = s;
+            s.addEventListener("release", function () { wakeLockSentinel = null; });
+          }).catch(function () {});
+        } else if (!shouldLock && wakeLockSentinel) {
+          wakeLockSentinel.release().catch(function () {});
+          wakeLockSentinel = null;
+        }
+      }
+
+      // DOM elements
+      var els = {
+        timerCard: document.getElementById("timerCard"),
+        btnStopAlarm: document.getElementById("btnStopAlarm"),
+        progressRing: document.getElementById("progressRing"),
+        statusPill: document.getElementById("statusPill"),
+        countdownReadout: document.getElementById("countdownReadout"),
+        cycleReadout: document.getElementById("cycleReadout"),
+        targetReadout: document.getElementById("targetReadout"),
+        btnStartPause: document.getElementById("btnStartPause"),
+        btnRestart: document.getElementById("btnRestart"),
+        btnReset: document.getElementById("btnReset"),
+        btnRestartUserTime: document.getElementById("btnRestartUserTime"),
+        tabSpecific: document.getElementById("tabSpecific"),
+        tabRandom: document.getElementById("tabRandom"),
+        panelSpecific: document.getElementById("panelSpecific"),
+        panelRandom: document.getElementById("panelRandom"),
+        specH: document.getElementById("specH"),
+        specM: document.getElementById("specM"),
+        specS: document.getElementById("specS"),
+        minH: document.getElementById("minH"),
+        minM: document.getElementById("minM"),
+        minS: document.getElementById("minS"),
+        maxH: document.getElementById("maxH"),
+        maxM: document.getElementById("maxM"),
+        maxS: document.getElementById("maxS"),
+        btnRollRandom: document.getElementById("btnRollRandom"),
+        randomPreviewText: document.getElementById("randomPreviewText"),
+        validationBanner: document.getElementById("validationBanner"),
+        chkRepeatEnabled: document.getElementById("chkRepeatEnabled"),
+        repeatBody: document.getElementById("repeatBody"),
+        chkInfiniteCycles: document.getElementById("chkInfiniteCycles"),
+        rowCycleCount: document.getElementById("rowCycleCount"),
+        txtCycles: document.getElementById("txtCycles"),
+        txtCycleDelay: document.getElementById("txtCycleDelay"),
+        selAlertSound: document.getElementById("selAlertSound"),
+        btnTestSound: document.getElementById("btnTestSound"),
+        chkAlertEveryCycle: document.getElementById("chkAlertEveryCycle"),
+        chkLoopFinalAlert: document.getElementById("chkLoopFinalAlert"),
+        chkPopupAtZero: document.getElementById("chkPopupAtZero"),
+        chkWakeLock: document.getElementById("chkWakeLock"),
+        historyList: document.getElementById("historyList"),
+        btnClearHistory: document.getElementById("btnClearHistory"),
+        completionModal: document.getElementById("completionModal"),
+        completionMessage: document.getElementById("completionMessage"),
+        btnDismissModal: document.getElementById("btnDismissModal")
+      };
+
+      var RING_CIRCUMFERENCE = 2 * Math.PI * 106;
+      els.progressRing.style.strokeDasharray = RING_CIRCUMFERENCE + " " + RING_CIRCUMFERENCE;
+
+      var activeMode = "specific";
+      var previewedRandomSeconds = null;
+      var userTouchedCycleMode = false;
+      var tickInterval = null;
+      var lastTickMs = null;
+      var flashInterval = null;
+      var isLoopingAlarm = false;
+
+      function parseNonNeg(val, fallback) {
+        var n = parseInt(val, 10);
+        return isNaN(n) || n < 0 ? fallback : n;
+      }
+
+      function readHMS(hEl, mEl, sEl) {
+        return parseNonNeg(hEl.value, 0) * 3600 +
+               parseNonNeg(mEl.value, 0) * 60 +
+               parseNonNeg(sEl.value, 0);
+      }
+
+      function writeHMS(hEl, mEl, sEl, totalSec) {
+        var clamped = Math.max(0, Math.round(totalSec));
+        hEl.value = String(Math.floor(clamped / 3600)).padStart(2, "0");
+        mEl.value = String(Math.floor((clamped % 3600) / 60)).padStart(2, "0");
+        sEl.value = String(clamped % 60).padStart(2, "0");
+      }
+
+      function getSelectedCycleMode() {
+        var checked = document.querySelector('input[name="cycleMode"]:checked');
+        return checked ? checked.value : "userSetTime";
+      }
+
+      function setSelectedCycleMode(val) {
+        var radio = document.querySelector('input[name="cycleMode"][value="' + val + '"]');
+        if (radio) radio.checked = true;
+      }
+
+      function buildConfigFromUI() {
+        return {
+          mode: activeMode,
+          specificSeconds: readHMS(els.specH, els.specM, els.specS),
+          randomMinSeconds: readHMS(els.minH, els.minM, els.minS),
+          randomMaxSeconds: readHMS(els.maxH, els.maxM, els.maxS),
+          repeatEnabled: els.chkRepeatEnabled.checked,
+          infiniteCycles: els.chkInfiniteCycles.checked,
+          totalCycles: parseNonNeg(els.txtCycles.value, 1),
+          cycleRestartMode: getSelectedCycleMode(),
+          interCycleDelaySeconds: parseNonNeg(els.txtCycleDelay.value, 0)
+        };
+      }
+
+      function savePreferences() {
+        try {
+          var cfg = buildConfigFromUI();
+          cfg.alertSound = els.selAlertSound.value;
+          cfg.alertEveryCycle = els.chkAlertEveryCycle.checked;
+          cfg.loopFinalAlert = els.chkLoopFinalAlert.checked;
+          cfg.popupAtZero = els.chkPopupAtZero.checked;
+          cfg.wakeLock = els.chkWakeLock.checked;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        } catch (e) {}
+      }
+
+      function loadPreferences() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          var p = JSON.parse(raw);
+          if (p.mode === "random" || p.mode === "specific") activeMode = p.mode;
+          if (typeof p.specificSeconds === "number") writeHMS(els.specH, els.specM, els.specS, p.specificSeconds);
+          if (typeof p.randomMinSeconds === "number") writeHMS(els.minH, els.minM, els.minS, p.randomMinSeconds);
+          if (typeof p.randomMaxSeconds === "number") writeHMS(els.maxH, els.maxM, els.maxS, p.randomMaxSeconds);
+          if (typeof p.repeatEnabled === "boolean") els.chkRepeatEnabled.checked = p.repeatEnabled;
+          if (typeof p.infiniteCycles === "boolean") els.chkInfiniteCycles.checked = p.infiniteCycles;
+          if (typeof p.totalCycles === "number") els.txtCycles.value = String(p.totalCycles);
+          if (p.cycleRestartMode) setSelectedCycleMode(p.cycleRestartMode);
+          if (typeof p.interCycleDelaySeconds === "number") els.txtCycleDelay.value = String(p.interCycleDelaySeconds);
+          if (p.alertSound) els.selAlertSound.value = p.alertSound;
+          if (typeof p.alertEveryCycle === "boolean") els.chkAlertEveryCycle.checked = p.alertEveryCycle;
+          if (typeof p.loopFinalAlert === "boolean") els.chkLoopFinalAlert.checked = p.loopFinalAlert;
+          if (typeof p.popupAtZero === "boolean") els.chkPopupAtZero.checked = p.popupAtZero;
+          if (typeof p.wakeLock === "boolean") els.chkWakeLock.checked = p.wakeLock;
+        } catch (e) {}
+      }
+
+      function showValidation(msg) {
+        if (msg) {
+          els.validationBanner.textContent = msg;
+          els.validationBanner.classList.add("visible");
+        } else {
+          els.validationBanner.textContent = "";
+          els.validationBanner.classList.remove("visible");
+        }
+      }
+
+      function setRing(fraction, colorHex) {
+        var clamped = Math.max(0, Math.min(1, fraction));
+        els.progressRing.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - clamped));
+        els.progressRing.style.stroke = colorHex;
+      }
+
+      function stopAlerts() {
+        stopLoopingAudio();
+        isLoopingAlarm = false;
+        if (flashInterval) {
+          clearInterval(flashInterval);
+          flashInterval = null;
+        }
+        els.timerCard.classList.remove("alert-flash");
+        els.btnStopAlarm.classList.remove("visible");
+      }
+
+      function startFlash(ticks) {
+        if (flashInterval) clearInterval(flashInterval);
+        var count = ticks;
+        var on = true;
+        els.timerCard.classList.add("alert-flash");
+        els.btnStopAlarm.classList.add("visible");
+        flashInterval = setInterval(function () {
+          count--;
+          if (count <= 0 && !isLoopingAlarm) {
+            clearInterval(flashInterval);
+            flashInterval = null;
+            els.timerCard.classList.remove("alert-flash");
+            els.btnStopAlarm.classList.remove("visible");
+            return;
+          }
+          on = !on;
+          els.timerCard.classList.toggle("alert-flash", on);
+        }, 320);
+      }
+
+      function renderHistory() {
+        if (!engine.history.length) {
+          els.historyList.innerHTML = '<div class="history-empty">Completed and active cycles will appear here.</div>';
+          return;
+        }
+        var html = "";
+        for (var i = engine.history.length - 1; i >= 0; i--) {
+          var rec = engine.history[i];
+          var cls = rec.sourceLabel === "Random" ? "random" : "fixed";
+          var statusHtml;
+          if (rec.isCompleted && rec.completedAtMs) {
+            var d = new Date(rec.completedAtMs);
+            var tStr =
+              String(d.getHours()).padStart(2, "0") + ":" +
+              String(d.getMinutes()).padStart(2, "0") + ":" +
+              String(d.getSeconds()).padStart(2, "0");
+            statusHtml = '<span class="history-status done">Done ' + tStr + "</span>";
+          } else {
+            statusHtml = '<span class="history-status running">Running...</span>';
+          }
+          html +=
+            '<div class="history-item">' +
+            '<span style="color:#94A3B8;min-width:26px;">#' + rec.cycleNumber + "</span>" +
+            "<span>" + Core.formatHMS(rec.durationSeconds) + "</span>" +
+            '<span class="history-badge ' + cls + '">' + rec.sourceLabel + "</span>" +
+            statusHtml +
+            "</div>";
+        }
+        els.historyList.innerHTML = html;
+      }
+
+      function updateModeUI() {
+        var isSpec = activeMode === "specific";
+        els.tabSpecific.classList.toggle("active", isSpec);
+        els.tabRandom.classList.toggle("active", !isSpec);
+        els.panelSpecific.classList.toggle("highlight-blue", isSpec);
+        els.panelRandom.classList.toggle("highlight-violet", !isSpec);
+
+        var repeatOn = els.chkRepeatEnabled.checked;
+        els.repeatBody.classList.toggle("disabled", !repeatOn);
+        els.rowCycleCount.style.display = els.chkInfiniteCycles.checked ? "none" : "flex";
+
+        var userSec = readHMS(els.specH, els.specM, els.specS);
+        els.btnRestartUserTime.textContent = "Restart with User-Set Time (" + Core.formatHMS(userSec) + ")";
+
+        if (previewedRandomSeconds === null) {
+          var mn = readHMS(els.minH, els.minM, els.minS);
+          var mx = readHMS(els.maxH, els.maxM, els.maxS);
+          els.randomPreviewText.textContent =
+            "Rolls between " + Core.formatCompact(mn) + " and " + Core.formatCompact(mx) + " on Start";
+        }
+
+        showValidation(Core.validateConfig(buildConfigFromUI()));
+      }
+
+      function renderDisplay() {
+        var cfg = buildConfigFromUI();
+
+        if (engine.state === "running" || engine.state === "betweenCycles") {
+          els.btnStartPause.textContent = "Pause";
+        } else if (engine.state === "paused") {
+          els.btnStartPause.textContent = "Resume";
+        } else {
+          els.btnStartPause.textContent = "Start";
+        }
+
+        if (engine.state === "idle") {
+          els.statusPill.textContent = "READY";
+          els.statusPill.style.color = "#38BDF8";
+          if (cfg.mode === "specific") {
+            els.countdownReadout.textContent = Core.formatHMS(cfg.specificSeconds);
+            els.targetReadout.textContent = "Fixed: " + Core.formatCompact(cfg.specificSeconds);
+            setRing(1, "#38BDF8");
+          } else {
+            if (previewedRandomSeconds !== null) {
+              els.countdownReadout.textContent = Core.formatHMS(previewedRandomSeconds);
+              els.targetReadout.textContent =
+                "Preview: " + Core.formatCompact(previewedRandomSeconds) +
+                " (" + Core.formatCompact(cfg.randomMinSeconds) + "–" + Core.formatCompact(cfg.randomMaxSeconds) + ")";
+            } else {
+              els.countdownReadout.textContent = "--:--:--";
+              els.targetReadout.textContent =
+                "Random: " + Core.formatCompact(cfg.randomMinSeconds) + " to " + Core.formatCompact(cfg.randomMaxSeconds);
+            }
+            setRing(1, "#A78BFA");
+          }
+          if (!cfg.repeatEnabled) {
+            els.cycleReadout.textContent = "Single Run";
+          } else if (cfg.infiniteCycles) {
+            els.cycleReadout.textContent = "Infinite Cycles";
+          } else {
+            els.cycleReadout.textContent = Math.max(1, cfg.totalCycles) + " Cycles Configured";
+          }
+          return;
+        }
+
+        var cycleStr;
+        if (engine.isInfiniteCycles()) {
+          cycleStr = "Cycle " + engine.currentCycle + " (∞)";
+        } else if (engine.effectiveTotalCycles() <= 1) {
+          cycleStr = "Single Run";
+        } else {
+          cycleStr = "Cycle " + engine.currentCycle + " of " + engine.effectiveTotalCycles();
+        }
+
+        if (engine.state === "betweenCycles") {
+          els.statusPill.textContent = "NEXT CYCLE";
+          els.statusPill.style.color = "#FBBF24";
+          els.countdownReadout.textContent = Core.formatHMS(engine.delayRemainingSeconds);
+          els.cycleReadout.textContent = cycleStr + " (Delay)";
+          els.targetReadout.textContent = "Starting next cycle shortly...";
+          setRing(engine.progressFraction(), "#F59E0B");
+          return;
+        }
+
+        els.countdownReadout.textContent = Core.formatHMS(engine.remainingSeconds);
+        els.cycleReadout.textContent = cycleStr;
+        els.targetReadout.textContent =
+          engine.currentSourceLabel + ": " + Core.formatCompact(engine.currentCycleDurationSeconds);
+
+        if (engine.state === "completed") {
+          els.statusPill.textContent = "TIME'S UP!";
+          els.statusPill.style.color = "#FB7185";
+          setRing(0, "#F43F5E");
+        } else if (engine.state === "paused") {
+          els.statusPill.textContent = "PAUSED";
+          els.statusPill.style.color = "#FBBF24";
+          setRing(engine.progressFraction(), "#F59E0B");
+        } else {
+          var isRand = engine.currentSourceLabel === "Random";
+          els.statusPill.textContent = isRand ? "RANDOM" : "FIXED";
+          if (engine.remainingSeconds <= 5 && engine.currentCycleDurationSeconds > 5) {
+            els.statusPill.style.color = "#FBBF24";
+            setRing(engine.progressFraction(), "#F59E0B");
+          } else if (isRand) {
+            els.statusPill.style.color = "#C4B5FD";
+            setRing(engine.progressFraction(), "#A78BFA");
+          } else {
+            els.statusPill.style.color = "#38BDF8";
+            setRing(engine.progressFraction(), "#38BDF8");
+          }
+        }
+      }
+
+      function startTickLoop() {
+        stopTickLoop();
+        lastTickMs = Date.now();
+        tickInterval = setInterval(function () {
+          var now = Date.now();
+          var delta = (now - lastTickMs) / 1000;
+          lastTickMs = now;
+          engine.advance(delta, now);
+          renderDisplay();
+          if (engine.state === "completed" || engine.state === "idle") {
+            stopTickLoop();
+          }
+        }, 50);
+        updateWakeLock();
+      }
+
+      function stopTickLoop() {
+        if (tickInterval) {
+          clearInterval(tickInterval);
+          tickInterval = null;
+        }
+        updateWakeLock();
+      }
+
+      // Engine callbacks
+      engine.onCycleStarted = function () {
+        renderHistory();
+      };
+
+      engine.onCycleReachedZero = function (evt) {
+        renderHistory();
+        var isFinal = !evt.isInfinite && evt.cycleNumber >= evt.totalCycles;
+        if (!isFinal) {
+          if (els.chkAlertEveryCycle.checked) {
+            playToneSequence(els.selAlertSound.value, true);
+          }
+          startFlash(6);
+        }
+      };
+
+      engine.onAllCyclesCompleted = function (evt) {
+        renderHistory();
+        stopTickLoop();
+        var soundType = els.selAlertSound.value;
+        if (els.chkLoopFinalAlert.checked && soundType !== "silent") {
+          isLoopingAlarm = true;
+          playToneSequence(soundType, false);
+          loopIntervalId = setInterval(function () {
+            playToneSequence(soundType, false);
+          }, 1800);
+          startFlash(600);
+        } else {
+          playToneSequence(soundType, false);
+          startFlash(10);
+        }
+
+        if (els.chkPopupAtZero.checked) {
+          els.completionMessage.textContent =
+            evt.totalCycles > 1
+              ? "All " + evt.totalCycles + " countdown cycles completed!"
+              : "Countdown finished (" + Core.formatCompact(evt.durationSeconds) + " - " + evt.sourceLabel + ").";
+          els.completionModal.classList.add("visible");
+        }
+      };
+
+      engine.onStateChanged = function () {
+        updateWakeLock();
+        renderDisplay();
+      };
+
+      // Catch up accurately when returning to Safari tab / waking iPhone
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible" && lastTickMs !== null &&
+            (engine.state === "running" || engine.state === "betweenCycles")) {
+          var now = Date.now();
+          var delta = (now - lastTickMs) / 1000;
+          lastTickMs = now;
+          engine.advance(delta, now);
+          renderDisplay();
+          updateWakeLock();
+        }
+      });
+
+      // UI Events
+      els.btnStartPause.addEventListener("click", function () {
+        ensureAudioUnlocked();
+        stopAlerts();
+        if (engine.state === "running" || engine.state === "betweenCycles") {
+          engine.pause();
+          stopTickLoop();
+          renderDisplay();
+          return;
+        }
+        if (engine.state === "paused") {
+          engine.resume();
+          startTickLoop();
+          renderDisplay();
+          return;
+        }
+        var cfg = buildConfigFromUI();
+        var err = engine.startNew(cfg, previewedRandomSeconds, Date.now());
+        if (err) {
+          showValidation(err);
+          return;
+        }
+        showValidation(null);
+        previewedRandomSeconds = null;
+        updateModeUI();
+        startTickLoop();
+        renderDisplay();
+      });
+
+      els.btnRestart.addEventListener("click", function () {
+        ensureAudioUnlocked();
+        stopAlerts();
+        var cfg = buildConfigFromUI();
+        var err = engine.startNew(cfg, null, Date.now());
+        if (err) {
+          showValidation(err);
+          return;
+        }
+        showValidation(null);
+        previewedRandomSeconds = null;
+        updateModeUI();
+        startTickLoop();
+        renderDisplay();
+      });
+
+      els.btnRestartUserTime.addEventListener("click", function () {
+        ensureAudioUnlocked();
+        stopAlerts();
+        var cfg = buildConfigFromUI();
+        var userSec = readHMS(els.specH, els.specM, els.specS);
+        var err = engine.restartWithUserSetTime(cfg, userSec, Date.now());
+        if (err) {
+          showValidation(err);
+          return;
+        }
+        showValidation(null);
+        startTickLoop();
+        renderDisplay();
+      });
+
+      els.btnReset.addEventListener("click", function () {
+        stopAlerts();
+        stopTickLoop();
+        var cfg = buildConfigFromUI();
+        var displaySec = cfg.mode === "specific" ? cfg.specificSeconds : (previewedRandomSeconds || cfg.randomMaxSeconds);
+        engine.reset(displaySec, cfg.mode === "specific" ? "Fixed" : "Random");
+        renderDisplay();
+      });
+
+      els.btnStopAlarm.addEventListener("click", stopAlerts);
+      els.btnDismissModal.addEventListener("click", function () {
+        els.completionModal.classList.remove("visible");
+        stopAlerts();
+      });
+
+      els.tabSpecific.addEventListener("click", function () {
+        activeMode = "specific";
+        if (!userTouchedCycleMode) setSelectedCycleMode("userSetTime");
+        updateModeUI();
+        renderDisplay();
+        savePreferences();
+      });
+
+      els.tabRandom.addEventListener("click", function () {
+        activeMode = "random";
+        if (!userTouchedCycleMode) setSelectedCycleMode("newRandomTime");
+        updateModeUI();
+        renderDisplay();
+        savePreferences();
+      });
+
+      document.querySelectorAll(".preset-chip").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          var sec = parseInt(btn.getAttribute("data-preset"), 10);
+          writeHMS(els.specH, els.specM, els.specS, sec);
+          activeMode = "specific";
+          updateModeUI();
+          renderDisplay();
+          savePreferences();
+        });
+      });
+
+      els.btnRollRandom.addEventListener("click", function () {
+        ensureAudioUnlocked();
+        var mn = readHMS(els.minH, els.minM, els.minS);
+        var mx = readHMS(els.maxH, els.maxM, els.maxS);
+        if (mn < 1 || mx < 1) {
+          showValidation("Random minimum and maximum times must each be at least 1 second.");
+          return;
+        }
+        if (mn > mx) {
+          showValidation("Random minimum time cannot be greater than maximum time.");
+          return;
+        }
+        showValidation(null);
+        previewedRandomSeconds = engine.previewRandomSeconds(mn, mx);
+        activeMode = "random";
+        els.randomPreviewText.textContent =
+          "Preview rolled: " + Core.formatHMS(previewedRandomSeconds) + " (" + Core.formatCompact(previewedRandomSeconds) + ")";
+        updateModeUI();
+        renderDisplay();
+      });
+
+      els.btnTestSound.addEventListener("click", function () {
+        ensureAudioUnlocked();
+        playToneSequence(els.selAlertSound.value, false);
+      });
+
+      els.btnClearHistory.addEventListener("click", function () {
+        engine.history = [];
+        renderHistory();
+      });
+
+      document.querySelectorAll('input[name="cycleMode"]').forEach(function (r) {
+        r.addEventListener("change", function () {
+          userTouchedCycleMode = true;
+          updateModeUI();
+          savePreferences();
+        });
+      });
+
+      [
+        els.specH, els.specM, els.specS,
+        els.minH, els.minM, els.minS,
+        els.maxH, els.maxM, els.maxS,
+        els.txtCycles, els.txtCycleDelay
+      ].forEach(function (inp) {
+        inp.addEventListener("input", function () {
+          if (inp === els.minH || inp === els.minM || inp === els.minS ||
+              inp === els.maxH || inp === els.maxM || inp === els.maxS) {
+            previewedRandomSeconds = null;
+          }
+          updateModeUI();
+          renderDisplay();
+          savePreferences();
+        });
+      });
+
+      [
+        els.chkRepeatEnabled, els.chkInfiniteCycles,
+        els.selAlertSound, els.chkAlertEveryCycle,
+        els.chkLoopFinalAlert, els.chkPopupAtZero, els.chkWakeLock
+      ].forEach(function (el) {
+        el.addEventListener("change", function () {
+          updateModeUI();
+          renderDisplay();
+          updateWakeLock();
+          savePreferences();
+        });
+      });
+
+      // Register Service Worker for offline iPhone use
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("sw.js").catch(function () {});
+      }
+
+      loadPreferences();
+      updateModeUI();
+      renderDisplay();
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
